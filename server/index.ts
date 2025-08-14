@@ -3,23 +3,27 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { storage } from "./storage";
 
+async function hashPassword(password: string) {
+  const { scrypt, randomBytes } = await import("crypto");
+  const { promisify } = await import("util");
+  const scryptAsync = promisify(scrypt);
+  
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
+}
+
 async function initializeAdminUser() {
   try {
     const adminEmail = "admin@transcribe.com";
+    log("Checking for existing admin user...");
+    
     const existingAdmin = await storage.getUserByEmail(adminEmail);
     
     if (!existingAdmin) {
       log("Creating default admin user...");
       
-      // Import hashPassword from auth.ts
-      const { scrypt, randomBytes } = await import("crypto");
-      const { promisify } = await import("util");
-      const scryptAsync = promisify(scrypt);
-      
-      const password = "Admin123!";
-      const salt = randomBytes(16).toString("hex");
-      const buf = (await scryptAsync(password, salt, 64)) as Buffer;
-      const hashedPassword = `${buf.toString("hex")}.${salt}`;
+      const hashedPassword = await hashPassword("Admin123!");
       
       await storage.createUser({
         email: adminEmail,
@@ -27,10 +31,21 @@ async function initializeAdminUser() {
         name: "Admin User",
         role: "admin",
       });
+      
       log("Default admin user created successfully");
+      
+      // Verify creation
+      const verifyAdmin = await storage.getUserByEmail(adminEmail);
+      if (verifyAdmin) {
+        log("Admin user verified in database");
+      } else {
+        log("Failed to verify admin user creation");
+      }
+    } else {
+      log("Admin user already exists");
     }
   } catch (error) {
-    log("Error creating admin user:", error);
+    log("Error in admin user initialization:", error);
   }
 }
 
