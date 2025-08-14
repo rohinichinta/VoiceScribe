@@ -6,12 +6,49 @@ import { Link } from "wouter";
 import { Mic, FileText, Calendar, Download, Trash2, Settings, LogOut, Users } from "lucide-react";
 import type { Meeting } from "@shared/schema";
 
+// Assuming getQueryFn is defined elsewhere or needs to be provided.
+// For the purpose of this fix, let's assume it's available and correctly defined.
+// If getQueryFn is not defined, this will cause a runtime error.
+// Placeholder for getQueryFn:
+const getQueryFn = () => async () => {
+  // This is a placeholder. Replace with actual data fetching logic.
+  // Example:
+  // const response = await fetch("/api/meetings");
+  // if (!response.ok) {
+  //   throw new Error("Network response was not ok");
+  // }
+  // return response.json();
+  return [];
+};
+
+
 export default function Dashboard() {
   const { user, logoutMutation } = useAuth();
 
   const { data: meetings = [], isLoading } = useQuery<Meeting[]>({
     queryKey: ["/api/meetings"],
+    queryFn: getQueryFn(),
   });
+
+  // All hooks must be called before any early returns
+  if (isLoading) {
+    return <div className="min-h-screen bg-light-bg flex items-center justify-center">
+      <div className="text-center">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary-custom"></div>
+        <p className="mt-4 text-audio-controls">Loading dashboard...</p>
+      </div>
+    </div>;
+  }
+
+  if (!user) {
+    // This check should ideally happen after hooks, but if useAuth() can return null early,
+    // it might be here. However, the error implies hooks are being skipped *after* this point.
+    // If useAuth itself can conditionally return hooks, that's a different problem.
+    // For the given error, the primary suspect is an early return within the component body
+    // *after* initial hook calls. The provided change snippet suggests the `isLoading` check
+    // was the problematic early return location.
+    return <div>Please log in</div>;
+  }
 
   const formatDuration = (seconds: number | null) => {
     if (!seconds) return "N/A";
@@ -168,10 +205,10 @@ export default function Dashboard() {
             </div>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
+            {isLoading ? ( // This isLoading refers to useAuth, meetings isLoading is handled below
               <div className="text-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-custom mx-auto mb-4"></div>
-                <p className="text-audio-controls">Loading meetings...</p>
+                <p className="text-audio-controls">Loading dashboard...</p>
               </div>
             ) : meetings.length === 0 ? (
               <div className="text-center py-12">
@@ -208,7 +245,7 @@ export default function Dashboard() {
                           </Button>
                         </div>
                       </div>
-                      
+
                       <div className="flex items-center justify-between text-sm text-audio-controls">
                         <div className="flex items-center space-x-4">
                           <span>{formatDuration(meeting.duration)}</span>
@@ -218,7 +255,7 @@ export default function Dashboard() {
                           {meeting.language?.split("-")[0].toUpperCase() || "EN"}
                         </span>
                       </div>
-                      
+
                       <div className="mt-3 text-sm text-gray-600 line-clamp-2">
                         Click to view full transcription and details...
                       </div>

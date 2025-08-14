@@ -130,8 +130,8 @@ export default function AdminDashboard() {
                 <div className="text-sm font-medium text-dark-text">{user?.name}</div>
                 <div className="text-xs text-audio-controls">{user?.email}</div>
               </div>
-              <Button 
-                variant="ghost" 
+              <Button
+                variant="ghost"
                 size="sm"
                 onClick={() => logoutMutation.mutate()}
               >

@@ -13,6 +13,11 @@ export default function TranscriptionPage() {
   const [currentMeetingId, setCurrentMeetingId] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
 
+  // All hooks must be called before any conditional returns
+  if (!user) {
+    return <div>Please log in</div>;
+  }
+
   return (
     <div className="min-h-screen bg-light-bg">
       {/* Header */}
@@ -72,7 +77,7 @@ export default function TranscriptionPage() {
           <div className="lg:col-span-1 space-y-6">
             {/* File Upload */}
             <FileUploader onMeetingCreated={setCurrentMeetingId} />
-            
+
             {/* Live Recording */}
             <AudioRecorder 
               onMeetingCreated={setCurrentMeetingId}
