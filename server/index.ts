@@ -2,16 +2,6 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { storage } from "./storage";
-import { scrypt, randomBytes } from "crypto";
-import { promisify } from "util";
-
-const scryptAsync = promisify(scrypt);
-
-async function hashPassword(password: string) {
-  const salt = randomBytes(16).toString("hex");
-  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
-  return `${buf.toString("hex")}.${salt}`;
-}
 
 async function initializeAdminUser() {
   try {
@@ -20,9 +10,20 @@ async function initializeAdminUser() {
     
     if (!existingAdmin) {
       log("Creating default admin user...");
+      
+      // Import hashPassword from auth.ts
+      const { scrypt, randomBytes } = await import("crypto");
+      const { promisify } = await import("util");
+      const scryptAsync = promisify(scrypt);
+      
+      const password = "Admin123!";
+      const salt = randomBytes(16).toString("hex");
+      const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+      const hashedPassword = `${buf.toString("hex")}.${salt}`;
+      
       await storage.createUser({
         email: adminEmail,
-        password: await hashPassword("Admin123!"),
+        password: hashedPassword,
         name: "Admin User",
         role: "admin",
       });
