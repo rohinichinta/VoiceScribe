@@ -1,6 +1,37 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { storage } from "./storage";
+import { scrypt, randomBytes } from "crypto";
+import { promisify } from "util";
+
+const scryptAsync = promisify(scrypt);
+
+async function hashPassword(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${buf.toString("hex")}.${salt}`;
+}
+
+async function initializeAdminUser() {
+  try {
+    const adminEmail = "admin@transcribe.com";
+    const existingAdmin = await storage.getUserByEmail(adminEmail);
+    
+    if (!existingAdmin) {
+      log("Creating default admin user...");
+      await storage.createUser({
+        email: adminEmail,
+        password: await hashPassword("Admin123!"),
+        name: "Admin User",
+        role: "admin",
+      });
+      log("Default admin user created successfully");
+    }
+  } catch (error) {
+    log("Error creating admin user:", error);
+  }
+}
 
 const app = express();
 app.use(express.json());
@@ -37,6 +68,7 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  await initializeAdminUser();
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
